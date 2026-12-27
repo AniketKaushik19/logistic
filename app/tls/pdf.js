@@ -86,9 +86,22 @@ function validateBatch(config, rows) {
   return amount;
 }
 
-export async function generateBatch(config, rows, signatureFile = null, onProgress = () => {}) {
+export async function generateBatch(
+  config,
+  rows,
+  signatureFile = null,
+  onProgress = () => {},
+  options = {}
+) {
   const amount = validateBatch(config, rows);
-  const response = await fetch(`/invoice-template.pdf`);
+    const invoiceType = options.invoiceType || "standard";
+
+const templateName =
+  invoiceType === "shipment"
+    ? "shipment-template.pdf"
+    : "invoice-template.pdf";
+
+const response = await fetch(`/${templateName}`);
   if (!response.ok) throw new Error('Could not load the bundled invoice template.');
   const template = await response.arrayBuffer();
   let signatureBytes = null;
@@ -110,6 +123,24 @@ export async function generateBatch(config, rows, signatureFile = null, onProgre
     if (!page) throw new Error('PDF template has no pages.');
     const font = await pdf.embedFont(StandardFonts.HelveticaBold);
     const row = rows[i];
+    if (invoiceType === "shipment") {
+  const shipmentNo = row.shipmentNumber.trim();
+
+  if (!shipmentNo) {
+    throw new Error(
+      `Enter shipment number for bill ${billNo}`
+    );
+  }
+   text(
+  page,
+  font,
+  shipmentNo,
+  191.5,
+  335.5,
+  8,
+  145
+);
+}
     if (signatureBytes) {
       let image;
       try {
@@ -117,6 +148,7 @@ export async function generateBatch(config, rows, signatureFile = null, onProgre
       } catch {
         throw new Error('Could not read the signature image. Use a valid PNG or JPG.');
       }
+
       // Original signature widget area is x=404.5..475.2, top=585.2..615.9.
       // Centre the uploaded signature image within the same area without obscuring the signatory label.
       const box = { x: 402, top: 582, width: 84, height: 37 };
@@ -129,12 +161,18 @@ export async function generateBatch(config, rows, signatureFile = null, onProgre
         width, height,
       });
     }
+      const regularFont = await pdf.embedFont(
+    StandardFonts.Helvetica
+  );
+
     text(page, font, billNo, 398.8, 249.6, 8.4, 86);
     text(page, font, billDate, 398.8, 262.0, 8.4, 77);
-    text(page, font, consignmentLabel(row), 212.3, 397.1, 8.3, 69);
-    text(page, font, formatDate(row.date), 212.3, 409.5, 8.4, 69);
-    text(page, font, money, 572.5, 372.3, 8.4, 47, 'right');
-    text(page, font, money, 416.3, 397.4, 8.4, 47, 'right');
+    text(page, regularFont, consignmentLabel(row), 212.3, 397.1, 8.3, 69);
+
+text(page, regularFont, formatDate(row.date), 212.3, 409.5, 8.4, 69);
+    text(page, regularFont, money, 572.5, 372.3, 8.4, 47, 'right');
+
+text(page, regularFont, money, 416.3, 397.4, 8.4, 47, 'right');
     text(page, font, money, 572.5, 447.2, 8.4, 47, 'right');
     text(page, font, money, 572.5, 497.2, 8.4, 47, 'right');
     text(page, font, words, 212.3, 512.5, 8.0, 283);

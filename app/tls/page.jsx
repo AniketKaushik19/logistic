@@ -3,7 +3,13 @@ import React , { useState, useMemo } from 'react';
 import { generateBatch, incrementBillNo } from '../tls/pdf';
 import '../tls/styles.css'
 import Navbar from '../_components/Navbar';
-const createRow = (id) => ({ id, consignment1: '', consignment2: '', date: '2026-10-08' });
+const createRow = (id) => ({
+  id,
+  shipmentNumber: '',
+  consignment1: '',
+  consignment2: '',
+  date: ''
+});
 const STEP = { badge: '01', title: 'Invoice settings', subtitle: 'Shared across every generated PDF' };
 
 function getCurrentDate() {
@@ -29,6 +35,7 @@ function Icon({ name, size = 18 }) {
 }
 
 export default function App() {
+  const [invoiceType, setInvoiceType] = useState("standard");
   const [config, setConfig] = useState({ start: '2627TLS', billDate: getCurrentDate(), amount: '18443.00' });
   const [rows, setRows] = useState([createRow(1)]);
   const [nextId, setNextId] = useState(4);
@@ -86,7 +93,13 @@ export default function App() {
     setError(''); setSuccess(''); setBusy(true); setProgress(0);
     try {
       if (Number(countInput) !== rows.length) throw new Error('Enter an invoice count between 1 and 200.');
-      await generateBatch(config, rows, signatureFile, setProgress);
+     await generateBatch(
+  config,
+  rows,
+  signatureFile,
+  setProgress,
+  { invoiceType }
+);
       setSuccess(`Done! Downloaded a ZIP containing ${rows.length} PDF invoice${rows.length === 1 ? '' : 's'}, each named after its bill number.`);
     } catch (e) { setError(e?.message || 'Unable to generate PDFs. Please check the form.'); }
     finally { setBusy(false); }
@@ -106,6 +119,42 @@ export default function App() {
         <div className="eyebrow">BATCH PDF GENERATOR <span className="eyebrow-line"/></div>
         <div className="headline"><div><h1>Generate invoices<span>.</span></h1><p>Create multiple tax invoices using your reference PDF layout. Customize each consignment, then download everything in one go.</p></div><div className="headline-stat"><strong>{rows.length.toString().padStart(2,'0')}</strong><span>INVOICES IN BATCH</span></div></div>
         <form onSubmit={download} noValidate>
+          <section className="panel p-6 mb-5">
+  <div className="section-heading">
+    <div className="step">00</div>
+
+    <div>
+      <h2>Invoice Type</h2>
+      <p>Select the type of invoice to generate</p>
+    </div>
+  </div>
+
+  <div className="p-6 flex flex-col gap-5">
+    <div className="flex flex-wrap gap-6">
+      <label className="flex items-center gap-2 cursor-pointer">
+        <input
+          type="radio"
+          name="invoiceType"
+          value="standard"
+          checked={invoiceType === "standard"}
+          onChange={() => setInvoiceType("standard")}
+        />
+        Standard Invoice
+      </label>
+
+      <label className="flex items-center gap-2 cursor-pointer">
+        <input
+          type="radio"
+          name="invoiceType"
+          value="shipment"
+          checked={invoiceType === "shipment"}
+          onChange={() => setInvoiceType("shipment")}
+        />
+        Shipment Invoice
+      </label>
+    </div>
+  </div>
+</section>
           <section className="panel"><div className="section-heading"><div className="step">{STEP.badge}</div><div><h2>{STEP.title}</h2><p>{STEP.subtitle}</p></div><span className="section-tag">APPLIES TO ALL</span></div>
           <div className="settings-grid">
             <label className="field"><span>Starting bill number</span><div className="input-wrap"><input value={config.start} onChange={e=>updateConfig('start',e.target.value)} placeholder="2627TLS0000" required aria-label="Starting bill number"/></div><small>Last digits increase +1 for each invoice</small></label>
@@ -118,6 +167,24 @@ export default function App() {
           <div className="rows-head"><span>BILL &nbsp;/&nbsp; #</span><span>CONSIGNMENT NO. 1</span><span>CONSIGNMENT NO. 2 <em>OPTIONAL</em></span><span>CONSIGNMENT DATE</span><span/></div>
           <div className="rows-list">{rows.map((row,i)=><div className="invoice-row" key={row.id}>
             <div className="bill-identity"><span className="bill-index">{String(i+1).padStart(2,'0')}</span><strong title={billNos[i]}>{billNos[i]}</strong></div>
+            {invoiceType === "shipment" && (
+  <label className="row-field">
+    <span className="mobile-label">
+      Shipment Number
+    </span>
+
+    <input
+      type="text"
+      value={row.shipmentNumber}
+      placeholder="Enter shipment no."
+      onChange={(e) =>
+        updateRow(row.id, "shipmentNumber", e.target.value)
+      }
+      aria-label={`Shipment number for ${billNos[i]}`}
+      required
+    />
+  </label>
+)}
             <label className="row-field"><span className="mobile-label">Consignment no. 1</span><input value={row.consignment1} placeholder="MULTIPLE" onChange={e=>updateRow(row.id,'consignment1',e.target.value)} aria-label={`Consignment one for ${billNos[i]}`}/></label>
             <label className="row-field"><span className="mobile-label">Consignment no. 2 (optional)</span><input value={row.consignment2} placeholder="Optional" onChange={e=>updateRow(row.id,'consignment2',e.target.value)} aria-label={`Consignment two for ${billNos[i]}`}/></label>
             <label className="row-field"><span className="mobile-label">Consignment date</span><input type="date" value={row.date} onChange={e=>updateRow(row.id,'date',e.target.value)} aria-label={`Consignment date for ${billNos[i]}`}/></label>
